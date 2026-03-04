@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carolean Coaches – Weekly Scorecard Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #f0f2f5;
+      --card: #ffffff;
+      --header: #0d1b2a;
+      --accent: #1a6faf;
+      --accent2: #e67e22;
+      --accent3: #27ae60;
+      --accent4: #c0392b;
+      --accent5: #8e44ad;
+      --accent6: #16a085;
+      --text: #212529;
+      --muted: #6c757d;
+      --border: #dee2e6;
+      --positive: #27ae60;
+      --negative: #c0392b;
+      --warning: #f39c12;
+      --gap: 16px;
+      --r: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
+
+    /* ── Header ── */
+    .header {
+      background: var(--header);
+      color: #fff;
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .header-left h1 { font-size: 18px; font-weight: 700; letter-spacing: .3px; }
+    .header-left p  { font-size: 12px; color: rgba(255,255,255,0.55); margin-top: 2px; }
+    .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filters label { font-size: 11px; color: rgba(255,255,255,0.65); margin-right: 3px; }
+    .filters select {
+      padding: 5px 10px; border-radius: 5px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.1);
+      color: #fff; font-size: 12px; cursor: pointer;
+    }
+    .filters select option { background: #1a2e45; }
+
+    /* ── Layout ── */
+    .container { max-width: 1440px; margin: 0 auto; padding: var(--gap); }
+    .section-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin: 20px 0 10px; }
+
+    /* ── Nav Tabs ── */
+    .tab-bar { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 16px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .2s;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .tab-btn:hover:not(.active) { background: #e9ecef; }
+
+    /* ── KPI Grid ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: var(--gap); }
+    .kpi-card {
+      background: var(--card); border-radius: var(--r); padding: 18px 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      border-top: 4px solid var(--accent);
+      position: relative;
+    }
+    .kpi-card.green  { border-top-color: var(--positive); }
+    .kpi-card.red    { border-top-color: var(--negative); }
+    .kpi-card.amber  { border-top-color: var(--warning);  }
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+    .kpi-value { font-size: 26px; font-weight: 800; color: var(--text); line-height: 1; margin-bottom: 4px; }
+    .kpi-goal  { font-size: 11px; color: var(--muted); }
+    .kpi-badge {
+      position: absolute; top: 14px; right: 14px;
+      font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 10px;
+    }
+    .badge-green { background: #d4edda; color: #155724; }
+    .badge-red   { background: #f8d7da; color: #721c24; }
+    .badge-amber { background: #fff3cd; color: #856404; }
+
+    /* ── Chart Grid ── */
+    .chart-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: var(--gap); }
+    .chart-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); }
+    .chart-card {
+      background: var(--card); border-radius: var(--r); padding: 20px 22px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+    .chart-card h3 { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 14px; }
+    .chart-card canvas { max-height: 260px; }
+
+    /* ── Table ── */
+    .table-card {
+      background: var(--card); border-radius: var(--r); padding: 20px 22px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow-x: auto; margin-bottom: var(--gap);
+    }
+    .table-card h3 { font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+    table.dt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.dt thead th {
+      padding: 9px 12px; border-bottom: 2px solid var(--border);
+      text-align: left; color: var(--muted); font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; cursor: pointer; user-select: none;
+    }
+    table.dt thead th:hover { color: var(--text); background: #f8f9fa; }
+    table.dt tbody td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; }
+    table.dt tbody tr:hover { background: #f8f9fa; }
+    table.dt tbody tr:last-child td { border-bottom: none; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 10.5px; font-weight: 700; }
+    .pill-green  { background: #d4edda; color: #155724; }
+    .pill-red    { background: #f8d7da; color: #721c24; }
+    .pill-amber  { background: #fff3cd; color: #856404; }
+
+    /* ── Sparkline wrapper ── */
+    .spark { display: inline-block; width: 80px; height: 30px; vertical-align: middle; }
+
+    /* ── Tab Sections ── */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* ── Footer ── */
+    footer { text-align: center; font-size: 11px; color: var(--muted); padding: 20px; }
+
+    @media(max-width:600px){
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .chart-grid-2,.chart-grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header">
+  <div class="header-left">
+    <h1>🚌 Carolean Coaches — Weekly Scorecard</h1>
+    <p>Data period: 29 Dec 2024 – 22 Feb 2025 &nbsp;|&nbsp; 8 Weeks</p>
+  </div>
+  <div class="filters">
+    <label>Week</label>
+    <select id="weekFilter" onchange="applyWeekFilter()">
+      <option value="-1">All Weeks (Trend)</option>
+      <option value="0" selected>Feb 16–22 (Latest)</option>
+      <option value="1">Feb 09–15</option>
+      <option value="2">Feb 02–08</option>
+      <option value="3">Jan 26–Feb 01</option>
+      <option value="4">Jan 19–25</option>
+      <option value="5">Jan 12–18</option>
+      <option value="6">Jan 05–11</option>
+      <option value="7">Dec 29–Jan 04</option>
+    </select>
+  </div>
+</header>
+
+<div class="container">
+  <!-- ═══ TAB NAV ═══ -->
+  <div class="tab-bar" style="margin-top:16px">
+    <button class="tab-btn active" onclick="showTab('overview',this)">Overview</button>
+    <button class="tab-btn" onclick="showTab('finance',this)">Finance</button>
+    <button class="tab-btn" onclick="showTab('operations',this)">Operations</button>
+    <button class="tab-btn" onclick="showTab('vehicles',this)">Vehicles</button>
+    <button class="tab-btn" onclick="showTab('routes',this)">Routes</button>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 1 – OVERVIEW
+  ════════════════════════════════════════ -->
+  <div id="tab-overview" class="tab-section active">
+
+    <div class="section-title">High-Level KPIs — Latest Week vs Goal</div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="section-title" style="margin-top:24px">8-Week Trend</div>
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>📈 Revenue vs Target (Weekly)</h3>
+        <canvas id="revTrendChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>💰 Net Profit per Vehicle per Week</h3>
+        <canvas id="profitTrendChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>🚛 Fleet Utilisation % (Target ≥ 80%)</h3>
+        <canvas id="fleetTrendChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>🔵 Cash Runway — Days (Target ≥ 6)</h3>
+        <canvas id="cashTrendChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 2 – FINANCE
+  ════════════════════════════════════════ -->
+  <div id="tab-finance" class="tab-section">
+
+    <div class="section-title">Finance KPIs</div>
+    <div class="kpi-grid" id="finKpiGrid"></div>
+
+    <div class="section-title" style="margin-top:24px">Weekly Financial Trend</div>
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>📊 Revenue vs Total Expenses</h3>
+        <canvas id="revExpChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>💵 Net Cashflow Position</h3>
+        <canvas id="cashflowChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>🔧 Fixed vs Variable Costs</h3>
+        <canvas id="costsChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>📅 Debtor Days (Target ≤ 15)</h3>
+        <canvas id="debtorChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 3 – OPERATIONS
+  ════════════════════════════════════════ -->
+  <div id="tab-operations" class="tab-section">
+
+    <div class="section-title">Operational KPIs</div>
+    <div class="kpi-grid" id="opsKpiGrid"></div>
+
+    <div class="section-title" style="margin-top:24px">Operational Trends</div>
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>🕐 Journey Completion Rates</h3>
+        <canvas id="journeyChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>🚌 Coach vs Bus Revenue (Weekly)</h3>
+        <canvas id="coachBusChart"></canvas>
+      </div>
+    </div>
+
+    <div class="section-title">Compliance Status</div>
+    <div class="table-card">
+      <h3>OCRS &amp; QC Status by Week</h3>
+      <div id="ocrsTable"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 4 – VEHICLES
+  ════════════════════════════════════════ -->
+  <div id="tab-vehicles" class="tab-section">
+
+    <div class="section-title">Vehicle Performance (Owner: Chaudhry Muhammad Ismail)</div>
+    <div class="chart-grid-2" style="margin-bottom:var(--gap)">
+      <div class="chart-card">
+        <h3>🚐 Weekly Revenue by Vehicle — Selected Week</h3>
+        <canvas id="vehicleBarChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>📈 Vehicle Revenue Trend (All 11 Weeks)</h3>
+        <canvas id="vehicleLineChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <h3>Vehicle Performance Table — Click headers to sort</h3>
+      <div id="vehicleTable"></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       TAB 5 – ROUTES
+  ════════════════════════════════════════ -->
+  <div id="tab-routes" class="tab-section">
+    <div class="section-title">Route Gross Profit Performance</div>
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>🗺️ Route Status Overview</h3>
+        <canvas id="routeStatusChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>📉 Weekly Gross Profit by Route</h3>
+        <canvas id="routeTrendChart"></canvas>
+      </div>
+    </div>
+    <div class="table-card" style="margin-top:var(--gap)">
+      <h3>Route Performance Details (12 Weeks)</h3>
+      <div id="routeTable"></div>
+    </div>
+  </div>
+
+</div>
+<footer>Carolean Coaches Scorecard Dashboard &nbsp;|&nbsp; Data as of 22 Feb 2025 &nbsp;|&nbsp; Powered by Claude</footer>
+
+<!-- ═══════════════════════════════════════════════
+     DATA & LOGIC
+═══════════════════════════════════════════════ -->
+<script>
+// ── RAW DATA ──────────────────────────────────────────────────────────────────
+
+const WEEKS = ['Dec 29–Jan 04','Jan 05–11','Jan 12–18','Jan 19–25','Jan 26–Feb 01','Feb 02–08','Feb 09–15','Feb 16–22'];
+const WEEKS_SHORT = ['W1','W2','W3','W4','W5','W6','W7','W8'];
+
+// High-Level KPIs  (oldest → newest)
+const HL = {
+  pace:    { label:'The Pace (Revenue)', goal:36196, values:[33435.57,27681.04,23716.71,23165.26,23416.97,21115.02,22611.67,22923.05], unit:'£', fmt:'currency' },
+  keep:    { label:'The Keep (Net Profit/Veh)', goal:1958,  values:[-1555.73,53.65,-472.89,-378.77,-1422.51,-250.67,82.37,1.61],           unit:'£', fmt:'currency' },
+  yield:   { label:'The Yield (Price Quality)', goal:4.63,  values:[4.02,3.87,3.30,3.39,3.18,2.86,3.07,3.11],                             unit:'',  fmt:'decimal1' },
+  sweat:   { label:'The Sweat (Fleet Util.)', goal:80,     values:[84.39,76.54,85.20,83.85,84.54,85.20,85.60,87.29],                      unit:'%', fmt:'percent1' },
+  oxygen:  { label:'The Oxygen (Cash Runway)', goal:6,      values:[10.40,9.54,15.73,14.60,4.65,7.15,13.83,13.13],                         unit:'d', fmt:'decimal1' },
+  streak:  { label:'The Streak (Zero Defect)', goal:14,     values:[7,14,21,28,35,42,49,56],                                               unit:'%', fmt:'percent0' }
+};
+
+// Finance
+const FIN = {
+  revenue:   [33435.57,27681.04,23716.71,23165.26,23416.97,21115.02,22611.67,22923.05],
+  fixedCost: [14105.84,14105.84,14105.84,14105.84,14105.84,14105.84,14105.84,14105.84],
+  varCost:   [51292.40,14959.66,20999.57,18659.90,38742.76,14175.69,9344.57,11190.51],
+  totalExp:  [65398.24,29065.50,35105.41,32765.74,52848.60,28281.53,23450.41,25296.35],
+  cashflow:  [-52350.67,816.39,77351.62,-32061.98,-31774.67,-24898.23,75244.61,-30423.77],
+  debtorDays:[23,23,20,20,20,20,17,17]
+};
+
+// Operations
+const OPS = {
+  onTime:      [86.22,76.31,78.1,77.83,77.94,80.73,77.24,84.05],
+  completed:   [99.4,91.6,98.4,98.3,98.4,98.3,98.6,97.8],
+  coachRev:    [13285,7420,1810,1655,1980,0,1100,1650],
+  busRev:      [20150.57,20261.04,21906.71,21510.26,21436.97,21115.02,21511.67,21273.05],
+  fleetUtil:   [84.39,76.54,85.20,83.85,84.54,85.20,85.60,87.29],
+};
+
+// Vehicles (11 weeks newest→oldest for some, we'll treat as w1..w11)
+const VEH_WEEKS = ['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10','W11'];
+const VEHICLES = [
+  { reg:'YX74 0GA', status:'on-track', data:[2233.43,2584.53,1886.10,3775.53,2973.10,4230.14,3908.71,2942.41,497.81,3603.39,4032.53] },
+  { reg:'YX74 0GB', status:'on-track', data:[3241.35,1489.17,1998.41,3016.79,3716.59,3015.99,3976.90,2964.28,3560.84,2909.81,2930.90] },
+  { reg:'YX74 0GC', status:'on-track', data:[2678.45,3297.33,2601.82,3492.61,3123.99,3580.95,1154.66,3656.52,2961.50,3819.88,3543.21] },
+  { reg:'YX74 0GD', status:'on-track', data:[3033.26,3269.98,2352.05,3796.27,3370.65,3027.98,3103.09,3080.70,3791.91,3496.20,3372.74] },
+  { reg:'YX74 0GE', status:'on-track', data:[2635.11,2446.89,2606.96,2649.21,1156.39,1193.70,2992.29,3292.00,4124.40,3574.40,2769.91] },
+  { reg:'YX74 0GF', status:'on-track', data:[1591.37,3213.78,1817.42,2628.77,3397.86,3179.45,2575.70,4169.57,2891.57,1005.32,3082.00] },
+  { reg:'YY64 GWA', status:'on-track', data:[797.72,0,0,2844.52,4820.12,0,2872.84,0,1115.97,2490.39,2139.32] },
+  { reg:'YY64 GWC', status:'on-track', data:[2183.13,915.48,0,1077.07,2354.45,2254.50,963.96,0,1900.81,3415.75,3709.98] },
+  { reg:'YX74 0FY', status:'on-track', data:[3745.80,2513.20,3389.46,3851.07,1323.57,3821.73,2867.47,3072.94,3323.38,3637.83,1095.94] },
+  { reg:'YX74 0FZ', status:'on-track', data:[2832.71,3104.03,2732.97,917.14,2916.92,4120.78,4528.31,4305.84,3397.38,0,0] },
+  { reg:'BX15 OEE', status:'on-track', data:[3710,6252,650,1400,400,3940,1265,3965,3120,700,3780] },
+  { reg:'NX17 TSE', status:'on-track', data:[3710,6253,3630,1400,745,3940,1829.80,4495,2515,1030,3090] },
+];
+
+// Routes (12 weeks newest→oldest)
+const ROUTE_WEEKS = ['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10','W11','W12'];
+const ROUTES = [
+  { name:'R224', status:'at-risk',  data:[292.89,877.95,576.95,623.2,710.03,1005.57,590.34,753.42,759.65,1233.7,469.05,0] },
+  { name:'R41',  status:'on-track', data:[1913.64,1621.49,1397.91,1814.12,1307.69,1647.01,1652.52,986.79,2001.83,1652.52,1257.28,0] },
+  { name:'R19',  status:'at-risk',  data:[1130.83,795.82,425.32,674.49,828.23,837.43,749.35,-442.77,1399.35,1414.85,1039.06,0] },
+  { name:'R3',   status:'off-track',data:[185.02,280.62,140.59,185.21,222.28,-66.45,51.9,-94.6,-65.56,250.34,-180.05,0] },
+  { name:'R23/23A',status:'on-track',data:[1242.32,1364.29,1073.18,1265.27,1537.49,1163.36,705.64,472.33,415.11,789.81,307.6,0] },
+];
+
+// ── COLOURS ─────────────────────────────────────────────────────────────────
+const C = ['#1a6faf','#e67e22','#27ae60','#c0392b','#8e44ad','#16a085','#d35400','#2980b9'];
+const C20 = C.map(c => c + '33');
+
+// ── UTILITIES ────────────────────────────────────────────────────────────────
+function fmt(v, type) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  switch(type) {
+    case 'currency': return (v<0?'-':'')+'£'+Math.abs(v).toLocaleString('en-GB',{maximumFractionDigits:0});
+    case 'percent1': return v.toFixed(1)+'%';
+    case 'percent0': return Math.round(v)+'%';
+    case 'decimal1': return v.toFixed(1);
+    default: return v.toLocaleString();
+  }
+}
+function statusPill(s) {
+  const map = { 'on-track':'pill-green','at-risk':'pill-amber','off-track':'pill-red','GREEN':'pill-green','AMBER':'pill-amber' };
+  return `<span class="pill ${map[s]||'pill-amber'}">${s}</span>`;
+}
+function getWkIdx() { return parseInt(document.getElementById('weekFilter').value); }
+
+// ── TAB LOGIC ────────────────────────────────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── WEEK FILTER ──────────────────────────────────────────────────────────────
+function applyWeekFilter() {
+  renderOverviewKPIs();
+  updateAllCharts();
+}
+
+// ── OVERVIEW KPIs ────────────────────────────────────────────────────────────
+function renderOverviewKPIs() {
+  const wi = getWkIdx(); // -1 = all, 0..7 = specific
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = '';
+  Object.values(HL).forEach(m => {
+    const val   = wi < 0 ? m.values[7] : m.values[7 - wi]; // latest is index 7
+    const goal  = m.goal;
+    const pct   = (val / goal) * 100;
+    let cls, badge;
+    if (m.fmt === 'currency' || m.fmt === 'decimal1') {
+      // higher=better except keep (net profit) — all higher better here
+      cls   = val >= goal ? 'green' : val >= goal*0.85 ? 'amber' : 'red';
+    } else {
+      cls   = val >= goal ? 'green' : val >= goal*0.85 ? 'amber' : 'red';
+    }
+    badge = cls === 'green' ? '<span class="kpi-badge badge-green">✓ On Track</span>' :
+            cls === 'amber' ? '<span class="kpi-badge badge-amber">⚠ At Risk</span>'  :
+                              '<span class="kpi-badge badge-red">✗ Off Track</span>';
+    const weekLabel = wi < 0 ? '(Latest)' : WEEKS[7 - wi];
+    grid.innerHTML += `
+      <div class="kpi-card ${cls}">
+        ${badge}
+        <div class="kpi-label">${m.label}</div>
+        <div class="kpi-value">${fmt(val, m.fmt)}</div>
+        <div class="kpi-goal">Goal: ${fmt(goal, m.fmt)} &nbsp;|&nbsp; ${weekLabel}</div>
+      </div>`;
+  });
+}
+
+// ── FINANCE KPIs ─────────────────────────────────────────────────────────────
+function renderFinKPIs() {
+  const grid = document.getElementById('finKpiGrid');
+  const rev = FIN.revenue[7], exp = FIN.totalExp[7], cf = FIN.cashflow[7], dd = FIN.debtorDays[7];
+  const cards = [
+    { label:'Latest Revenue',     val:fmt(rev,'currency'), cls: rev >= 36196 ? 'green' : 'red',   sub:'Goal: £36,196' },
+    { label:'Total Expenses',     val:fmt(exp,'currency'), cls:'amber',                             sub:'Fixed + Variable' },
+    { label:'Net Cashflow',       val:fmt(cf, 'currency'), cls: cf >= 0 ? 'green' : 'red',         sub:'Week of Feb 16–22' },
+    { label:'Debtor Days',        val:dd+' days',          cls: dd <= 15 ? 'green' : dd<=20?'amber':'red', sub:'Target ≤ 15 days' },
+    { label:'Fixed Cost/Week',    val:fmt(14105.84,'currency'), cls:'green',                        sub:'Consistent' },
+    { label:'Latest Variable Cost',val:fmt(FIN.varCost[7],'currency'), cls:'amber',                 sub:'Feb 16–22' },
+  ];
+  grid.innerHTML = cards.map(c => `
+    <div class="kpi-card ${c.cls}">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value" style="font-size:20px">${c.val}</div>
+      <div class="kpi-goal">${c.sub}</div>
+    </div>`).join('');
+}
+
+// ── OPS KPIs ─────────────────────────────────────────────────────────────────
+function renderOpsKPIs() {
+  const grid = document.getElementById('opsKpiGrid');
+  const ot = OPS.onTime[7], cp = OPS.completed[7], fl = OPS.fleetUtil[7];
+  const coachR = OPS.coachRev[7], busR = OPS.busRev[7];
+  const cards = [
+    { label:'Journeys On Time',     val:ot+'%',    cls: ot>=85?'green':ot>=80?'amber':'red',  sub:'Target ≥ 85%' },
+    { label:'Completed Journeys',   val:cp+'%',    cls: cp>=85?'green':'amber',                sub:'Target ≥ 85%' },
+    { label:'Fleet Utilisation',    val:fl+'%',    cls: fl>=80?'green':'amber',                sub:'Target ≥ 80%' },
+    { label:'Coach Revenue (W8)',   val:fmt(coachR,'currency'), cls: coachR>=3376?'green':'amber', sub:'Target ≥ £3,376' },
+    { label:'Bus Revenue (W8)',     val:fmt(busR,'currency'),   cls: busR>=32527?'amber':'amber',  sub:'Target ≥ £32,527' },
+    { label:'OCRS Status',          val:'GREEN',   cls:'green',                                 sub:'All weeks compliant' },
+  ];
+  grid.innerHTML = cards.map(c => `
+    <div class="kpi-card ${c.cls}">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-value" style="font-size:20px">${c.val}</div>
+      <div class="kpi-goal">${c.sub}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════
+let charts = {};
+
+function mkChart(id, cfg) {
+  if (charts[id]) { charts[id].destroy(); }
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, cfg);
+  return charts[id];
+}
+
+function lineOpts(yLabel, fmtFn, goalLine=null) {
+  const o = {
+    responsive:true, maintainAspectRatio:false,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{ legend:{ position:'top', labels:{ usePointStyle:true, padding:14, font:{size:11} } } },
+    scales:{
+      x:{ grid:{display:false}, ticks:{font:{size:10}} },
+      y:{ beginAtZero:false, ticks:{ callback: v => fmtFn(v), font:{size:10} } }
+    }
+  };
+  if (goalLine) {
+    o.plugins.annotation = {}; // placeholder, handled via dataset
+  }
+  return o;
+}
+
+function buildOverviewCharts() {
+  // Revenue Trend
+  mkChart('revTrendChart', {
+    type:'line',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Actual Revenue', data:HL.pace.values, borderColor:C[0], backgroundColor:C20[0], fill:true, tension:.35, pointRadius:4, borderWidth:2 },
+        { label:'Target £36,196', data:Array(8).fill(36196), borderColor:'#e74c3c', borderDash:[6,3], borderWidth:1.5, pointRadius:0, fill:false }
+      ]
+    },
+    options: lineOpts('£', v => '£'+Math.round(v/1000)+'k')
+  });
+
+  // Profit Trend
+  mkChart('profitTrendChart', {
+    type:'bar',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Net Profit/Veh/Week £', data:HL.keep.values,
+          backgroundColor: HL.keep.values.map(v => v>=0 ? C[2]+'CC' : C[3]+'CC'),
+          borderColor:     HL.keep.values.map(v => v>=0 ? C[2] : C[3]),
+          borderWidth:1, borderRadius:4 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false} },
+        y:{ ticks:{ callback: v => '£'+v.toLocaleString() } }
+      }
+    }
+  });
+
+  // Fleet Utilisation
+  mkChart('fleetTrendChart', {
+    type:'line',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Fleet Utilisation %', data:HL.sweat.values, borderColor:C[2], backgroundColor:C20[2], fill:true, tension:.35, pointRadius:4, borderWidth:2 },
+        { label:'Target 80%', data:Array(8).fill(80), borderColor:C[3], borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false }
+      ]
+    },
+    options: lineOpts('%', v => v+'%')
+  });
+
+  // Cash Runway
+  mkChart('cashTrendChart', {
+    type:'line',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Cash Runway (Days)', data:HL.oxygen.values, borderColor:C[4], backgroundColor:C20[4], fill:true, tension:.35, pointRadius:4, borderWidth:2 },
+        { label:'Min Target 6d', data:Array(8).fill(6), borderColor:C[3], borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false }
+      ]
+    },
+    options: lineOpts('days', v => v+'d')
+  });
+}
+
+function buildFinanceCharts() {
+  // Rev vs Exp
+  mkChart('revExpChart', {
+    type:'bar',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Revenue', data:FIN.revenue, backgroundColor:C[0]+'CC', borderColor:C[0], borderWidth:1, borderRadius:4 },
+        { label:'Total Expenses', data:FIN.totalExp, backgroundColor:C[3]+'99', borderColor:C[3], borderWidth:1, borderRadius:4 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:{ position:'top', labels:{ usePointStyle:true, font:{size:11} } } },
+      scales:{
+        x:{ grid:{display:false} },
+        y:{ ticks:{ callback: v => '£'+Math.round(v/1000)+'k' } }
+      }
+    }
+  });
+
+  // Cashflow
+  mkChart('cashflowChart', {
+    type:'bar',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[{
+        label:'Net Cashflow £',
+        data: FIN.cashflow,
+        backgroundColor: FIN.cashflow.map(v => v>=0 ? C[2]+'CC' : C[3]+'CC'),
+        borderColor:     FIN.cashflow.map(v => v>=0 ? C[2] : C[3]),
+        borderWidth:1, borderRadius:4
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{grid:{display:false}}, y:{ ticks:{ callback: v => '£'+Math.round(v/1000)+'k' } } }
+    }
+  });
+
+  // Fixed vs Variable
+  mkChart('costsChart', {
+    type:'bar',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Fixed Costs', data:FIN.fixedCost, backgroundColor:C[1]+'CC', borderColor:C[1], borderWidth:1, borderRadius:4 },
+        { label:'Variable Costs', data:FIN.varCost, backgroundColor:C[4]+'99', borderColor:C[4], borderWidth:1, borderRadius:4 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'top', labels:{ usePointStyle:true, font:{size:11} } } },
+      scales:{
+        x:{ stacked:false, grid:{display:false} },
+        y:{ ticks:{ callback: v => '£'+Math.round(v/1000)+'k' } }
+      }
+    }
+  });
+
+  // Debtor Days
+  mkChart('debtorChart', {
+    type:'line',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Debtor Days', data:FIN.debtorDays, borderColor:C[1], backgroundColor:C20[1], fill:true, tension:.35, pointRadius:4, borderWidth:2 },
+        { label:'Target 15d', data:Array(8).fill(15), borderColor:C[3], borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false }
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}} }, scales:{ x:{grid:{display:false}}, y:{ ticks:{ callback: v => v+'d' } } } }
+  });
+}
+
+function buildOpsCharts() {
+  // Journey completion rates
+  mkChart('journeyChart', {
+    type:'line',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'On Time %', data:OPS.onTime, borderColor:C[0], backgroundColor:C20[0], fill:false, tension:.3, pointRadius:4, borderWidth:2 },
+        { label:'Completed %', data:OPS.completed, borderColor:C[2], backgroundColor:C20[2], fill:false, tension:.3, pointRadius:4, borderWidth:2 },
+        { label:'Target 85%', data:Array(8).fill(85), borderColor:C[3], borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false }
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{ legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}} }, scales:{ x:{grid:{display:false}}, y:{ min:70, ticks:{ callback: v => v+'%' } } } }
+  });
+
+  // Coach vs Bus Revenue
+  mkChart('coachBusChart', {
+    type:'bar',
+    data:{
+      labels: WEEKS_SHORT,
+      datasets:[
+        { label:'Coach Revenue', data:OPS.coachRev, backgroundColor:C[1]+'CC', borderColor:C[1], borderWidth:1, borderRadius:4 },
+        { label:'Bus Revenue',   data:OPS.busRev,   backgroundColor:C[0]+'CC', borderColor:C[0], borderWidth:1, borderRadius:4 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{ legend:{position:'top',labels:{usePointStyle:true,font:{size:11}}} },
+      scales:{ x:{grid:{display:false}}, y:{ ticks:{ callback: v => '£'+Math.round(v/1000)+'k' } } }
+    }
+  });
+
+  // OCRS Table
+  const ocrsStatuses = Array(8).fill('GREEN');
+  let html = `<table class="dt"><thead><tr><th>Week</th><th>OCRS Rating</th><th>OCRS Engineering</th><th>QC Traffic</th><th>On-Time %</th><th>Completed %</th></tr></thead><tbody>`;
+  for (let i=7; i>=0; i--) {
+    html += `<tr>
+      <td>${WEEKS[i]}</td>
+      <td>${statusPill('GREEN')}</td>
+      <td>${statusPill('GREEN')}</td>
+      <td>${statusPill('GREEN')}</td>
+      <td style="color:${OPS.onTime[i]>=85?'#27ae60':'#c0392b'};font-weight:600">${OPS.onTime[i]}%</td>
+      <td style="color:${OPS.completed[i]>=85?'#27ae60':'#c0392b'};font-weight:600">${OPS.completed[i]}%</td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  document.getElementById('ocrsTable').innerHTML = html;
+}
+
+function buildVehicleCharts() {
+  const wi = getWkIdx();
+  const wIdx = wi < 0 ? 0 : wi; // for weekly bar chart use selected week (0=latest)
+
+  // Bar chart for selected week
+  const weeklyRevs = VEHICLES.map(v => v.data[wIdx]);
+  mkChart('vehicleBarChart', {
+    type:'bar',
+    data:{
+      labels: VEHICLES.map(v => v.reg),
+      datasets:[{ label:'Revenue £', data:weeklyRevs,
+        backgroundColor: VEHICLES.map((_,i) => C[i%C.length]+'CC'),
+        borderColor: VEHICLES.map((_,i) => C[i%C.length]),
+        borderWidth:1, borderRadius:4 }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{ ticks:{ callback: v => '£'+v.toLocaleString() } }, y:{grid:{display:false}} }
+    }
+  });
+
+  // Line trend (top 6 vehicles by avg)
+  const avgs = VEHICLES.map(v => ({ reg:v.reg, avg: v.data.reduce((a,b)=>a+b,0)/v.data.filter(x=>x>0).length, data:v.data }));
+  avgs.sort((a,b)=>b.avg-a.avg);
+  const top6 = avgs.slice(0,6);
+  mkChart('vehicleLineChart', {
+    type:'line',
+    data:{
+      labels: VEH_WEEKS,
+      datasets: top6.map((v,i) => ({
+        label: v.reg, data: v.data,
+        borderColor: C[i], backgroundColor: C20[i], fill:false,
+        tension:.3, pointRadius:3, borderWidth:2
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{ legend:{position:'top',labels:{usePointStyle:true,font:{size:10},padding:10}} },
+      scales:{ x:{grid:{display:false}}, y:{ ticks:{ callback: v => '£'+v.toLocaleString() } } }
+    }
+  });
+
+  // Table
+  let rows = VEHICLES.map(v => {
+    const avg = v.data.reduce((a,b)=>a+b,0) / v.data.filter(x=>x>0).length;
+    const tot = v.data.reduce((a,b)=>a+b,0);
+    const latest = v.data[0];
+    return { ...v, avg, tot, latest };
+  });
+  rows.sort((a,b)=>b.avg-a.avg);
+  let tbl = `<table class="dt"><thead><tr>
+    <th>Vehicle Reg</th><th>Status</th><th>Latest Week</th><th>Avg Revenue/Week</th><th>Total (11w)</th>
+  </tr></thead><tbody>`;
+  rows.forEach(r => {
+    tbl += `<tr>
+      <td><strong>${r.reg}</strong></td>
+      <td>${statusPill(r.status)}</td>
+      <td>${fmt(r.latest,'currency')}</td>
+      <td>${fmt(r.avg,'currency')}</td>
+      <td>${fmt(r.tot,'currency')}</td>
+    </tr>`;
+  });
+  tbl += '</tbody></table>';
+  document.getElementById('vehicleTable').innerHTML = tbl;
+}
+
+function buildRouteCharts() {
+  // Status doughnut
+  const statusCounts = { 'on-track':0, 'at-risk':0, 'off-track':0 };
+  ROUTES.forEach(r => statusCounts[r.status]++);
+  mkChart('routeStatusChart', {
+    type:'doughnut',
+    data:{
+      labels:['On Track','At Risk','Off Track'],
+      datasets:[{ data:[statusCounts['on-track'],statusCounts['at-risk'],statusCounts['off-track']],
+        backgroundColor:[C[2]+'CC',C[1]+'CC',C[3]+'CC'],
+        borderColor:['#fff','#fff','#fff'], borderWidth:3 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'55%',
+      plugins:{ legend:{ position:'bottom', labels:{ usePointStyle:true, font:{size:12} } } }
+    }
+  });
+
+  // Route trend line (11 active weeks)
+  const activeWeeks = ROUTE_WEEKS.slice(0,11);
+  mkChart('routeTrendChart', {
+    type:'line',
+    data:{
+      labels: activeWeeks,
+      datasets: ROUTES.map((r,i) => ({
+        label: r.name, data: r.data.slice(0,11),
+        borderColor:C[i], backgroundColor:C20[i], fill:false,
+        tension:.3, pointRadius:3, borderWidth:2
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{ legend:{position:'top',labels:{usePointStyle:true,font:{size:11},padding:12}} },
+      scales:{ x:{grid:{display:false}}, y:{ ticks:{ callback: v => '£'+v.toLocaleString() } } }
+    }
+  });
+
+  // Route table
+  let tbl = `<table class="dt"><thead><tr>
+    <th>Route</th><th>Status</th><th>Latest GP</th><th>Avg GP/Week</th>
+    ${activeWeeks.map(w=>`<th>${w}</th>`).join('')}
+  </tr></thead><tbody>`;
+  ROUTES.forEach(r => {
+    const data11 = r.data.slice(0,11);
+    const avg = data11.reduce((a,b)=>a+b,0)/data11.length;
+    tbl += `<tr>
+      <td><strong>${r.name}</strong></td>
+      <td>${statusPill(r.status)}</td>
+      <td style="color:${r.data[0]>=0?'#27ae60':'#c0392b'};font-weight:600">${fmt(r.data[0],'currency')}</td>
+      <td>${fmt(avg,'currency')}</td>
+      ${data11.map(v=>`<td style="color:${v<0?'#c0392b':'inherit'}">${fmt(v,'currency')}</td>`).join('')}
+    </tr>`;
+  });
+  tbl += '</tbody></table>';
+  document.getElementById('routeTable').innerHTML = tbl;
+}
+
+function updateAllCharts() {
+  buildOverviewCharts();
+  buildVehicleCharts();
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  renderOverviewKPIs();
+  renderFinKPIs();
+  renderOpsKPIs();
+  buildOverviewCharts();
+  buildFinanceCharts();
+  buildOpsCharts();
+  buildVehicleCharts();
+  buildRouteCharts();
+});
+</script>
+</body>
+</html>
